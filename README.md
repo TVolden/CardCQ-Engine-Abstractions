@@ -34,12 +34,14 @@ Targets **.NET 10**. The interfaces use `static abstract` members, so they need 
 | `ICardEvent` | Base class for events. Events record what happened, and the engine replays them to rebuild a game state. |
 | `ICardEventObserver<TEvent>` | Applies a recorded event, for example by updating the package's state. It also runs when events are replayed. |
 | `IGameSignal` | A signal that triggers general game behavior once. Signals are not recorded or replayed. |
-| `ICardSignal` | A signal that a card reacts to: it runs the `when` blocks of the card named by its `CardName` (the card's `card "Name":` block in the script). A package raises it once for each card instance it concerns and carries the instance, which the card's behavior reads as a signal parameter, e.g. `CardActivated(Card Card)` with `string ICardSignal.CardName => Card.Name`. |
+| `ICardSignal` | A signal that a card reacts to: it runs the `when` blocks of its `Card`'s card (the card's `card "Name":` block in the script), for that one copy. A package raises it once for each copy it concerns. Declare the card as a constructor parameter named `Card`, e.g. `CardActivated(Card Card)`, so the card's behavior reads it as the signal's `Card` value. |
 | `IGameSignalObserver<TSignal>` | Reacts when a specific game signal is raised. |
 | `ICardEventDispatcher` | Records events and raises game and card signals inside the engine. You can mock it in unit tests. |
 | `ICardCQDispatcher` | Dispatches commands and queries, so a handler can use other commands. |
 | `ICardQueryDispatcher` | Dispatches queries only. |
 | `IBlockValueType` | Marks a custom type that code blocks can take as a parameter or return from a query, such as a card or a collection. Built-in types (`string`, `int`, `bool`, ...) need no marker. |
+| `Card` | A copy of a card in the game: the card's name in the project and the copy's own id (`Instance`). It is how every package refers to a card instance. |
+| `CardCollection` | A collection of the game by its name, the base of the kinds of collection (a deck, a hand or a zone). |
 | `ICardCQService` | Registers instances of command handlers, query handlers, event observers and signal observers with the engine, and adds or removes decorators. Its `Dispatcher` lets handlers dispatch other commands and queries. |
 | `CommandHandlerDecorator<TCommand>` | Base class for wrapping a command handler with extra behavior. Override `BeforeHandleAsync`, `AfterHandleAsync` or `HandleAsync`. |
 | `QueryHandlerDecorator<TQuery, TResult>` | Base class for wrapping a query handler. `AfterHandleAsync` can change the result. |
