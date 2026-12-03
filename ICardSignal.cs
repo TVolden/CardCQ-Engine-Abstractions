@@ -1,11 +1,14 @@
 ﻿namespace CardCQ.Engine.Abstractions
 {
     /// <summary>
-    /// A signal observed by a card rather than by the game: it runs the <c>when</c> blocks of the card named
-    /// <see cref="CardName"/> (a <c>card "Name":</c> block of the script). A package raises it once for each card instance it
-    /// concerns, and carries the instance, so the card's behavior can read it as a signal parameter.
+    /// A signal observed by a card rather than by the game: it runs the <c>when</c> blocks of <see cref="Card"/>'s card (its
+    /// <c>card "Name":</c> block of the script), for that one copy. A package raises it once for each copy it concerns.
     /// Plain <see cref="IGameSignal"/>s trigger general game behavior once and are not tied to cards.
     /// </summary>
+    /// <remarks>
+    /// Declare the card as a primary constructor parameter named <c>Card</c>, e.g. <c>record CardPlayed(Card Card)</c>: the
+    /// card's behavior reads it as the signal's <c>Card</c> value, and the editor offers it from the constructor.
+    /// </remarks>
     public interface ICardSignal
     {
         /// <summary>
@@ -13,8 +16,7 @@
         /// </summary>
         static virtual string Concept => string.Empty;
 
-        /// <summary>The card whose behavior the signal runs, by its name in the project.</summary>
-        string CardName => throw new NotSupportedException(
-            $"{GetType().Name} doesn't name the card it is for, so no card can react to it. Build its package against CardCQ.Engine.Abstractions 0.8.0 or later, and implement {nameof(CardName)}.");
+        /// <summary>The copy of a card whose behavior the signal runs.</summary>
+        Card Card { get; }
     }
 }
