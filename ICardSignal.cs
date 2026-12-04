@@ -6,7 +6,7 @@
     /// Plain <see cref="IGameSignal"/>s trigger general game behavior once and are not tied to cards.
     /// </summary>
     /// <remarks>
-    /// Declare the card as a primary constructor parameter named <c>Card</c>, e.g. <c>record CardPlayed(Card Card)</c>: the
+    /// Declare the card as a primary constructor parameter named <c>Card</c>, e.g. <c>record PlayingCard(Card Card)</c>: the
     /// card's behavior reads it as the signal's <c>Card</c> value, and the editor offers it from the constructor.
     /// </remarks>
     public interface ICardSignal
