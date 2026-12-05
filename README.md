@@ -34,7 +34,7 @@ Targets **.NET 10**. The interfaces use `static abstract` members, so they need 
 | `ICardEvent` | Base class for events. Events record what happened, and the engine replays them to rebuild a game state. |
 | `ICardEventObserver<TEvent>` | Applies a recorded event, for example by updating the package's state. It also runs when events are replayed. |
 | `IGameSignal` | A signal that triggers general game behavior once. Signals are not recorded or replayed. |
-| `ICardSignal` | A signal that a card reacts to: it runs the `when` blocks of its `Card`'s card (the card's `card "Name":` block in the script), for that one copy. A package raises it once for each copy it concerns. Declare the card as a constructor parameter named `Card`, e.g. `ActivatingCard(Card Card)`, so the card's behavior reads it as the signal's `Card` value. |
+| `ICardSignal` | A signal that a card reacts to: it runs the game rules' top-level `when` blocks of the signal, once per raise whichever card it names, and then the `when` blocks of its `Card`'s card (the card's `card "Name":` block in the script), for that one copy. A package raises it once for each copy it concerns. Declare the card as a constructor parameter named `Card`, e.g. `ActivatingCard(Card Card)`, so the card's behavior reads it as the signal's `Card` value. |
 | `IGameSignalObserver<TSignal>` | Reacts when a specific game signal is raised. |
 | `ICardEventDispatcher` | Records events and raises game and card signals inside the engine. You can mock it in unit tests. |
 | `ICardCQDispatcher` | Dispatches commands and queries, so a handler can use other commands. |
@@ -59,7 +59,7 @@ The designer-facing text comes from static members:
 | Purpose | Record a change to the game state | Let the game react to something as it happens |
 | Recorded and replayed | Yes | No |
 | Sent with | `DispatchAsync` | `RaiseSignal` |
-| Observed by | `ICardEventObserver<TEvent>` | `IGameSignalObserver<TSignal>` for game signals, card behavior for card signals |
+| Observed by | `ICardEventObserver<TEvent>` | `IGameSignalObserver<TSignal>` and the game rules for game signals; the game rules, then card behavior, for card signals |
 | Named in | The past tense: it happened and can't change (`DieRolledEvent`, `CardMoved`) | The present continuous: it is happening and can still be interrupted (`RollingDie`, `MovingCards`) |
 
 ### Game state
