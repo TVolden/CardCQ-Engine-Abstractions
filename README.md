@@ -36,6 +36,9 @@ Targets **.NET 10**. The interfaces use `static abstract` members, so they need 
 | `IGameSignal` | A signal that triggers general game behavior once. Signals are not recorded or replayed. |
 | `ICardSignal` | A signal that a card reacts to: it runs the game rules' top-level `when` blocks of the signal, once per raise whichever card it names, and then the `when` blocks of its `Card`'s card (the card's `card "Name":` block in the script), for that one copy. A package raises it once for each copy it concerns. Declare the card as a constructor parameter named `Card`, e.g. `ActivatingCard(Card Card)`, so the card's behavior reads it as the signal's `Card` value. |
 | `IGameSignalObserver<TSignal>` | Reacts when a specific game signal is raised. |
+| `IClientQuery` | Marks a query the players' clients may ask. The game host builds it from the query string: a `string` parameter as it is, any other as JSON (see "Values for clients"). |
+| `IPlayerQuery` | A client query asked for the client's own player: the game host sets its `Player`. |
+| `IClientSignal` | Marks a game signal the game host passes on to the players' clients, as JSON. |
 | `ICardEventDispatcher` | Records events and raises game and card signals inside the engine. You can mock it in unit tests. |
 | `ICardCQDispatcher` | Dispatches commands and queries, so a handler can use other commands. |
 | `ICardQueryDispatcher` | Dispatches queries only. |
@@ -51,6 +54,15 @@ The designer-facing text comes from static members:
 
 - `Concept` on commands, queries, signals and value types says **what** the concept is.
 - `Description` on handlers says **how** it is handled.
+
+### Values for clients
+
+The game host writes client signals and query answers as JSON (camelCase), and reads a client query's parameters from it.
+A value of an abstract value type, such as `CardCollection`, carries the concept name of its concrete type as `$type`,
+which may come anywhere in the object: `{"$type":"Deck","name":"Pile"}`. A client sends back the value it received, so a
+query can take a `CardCollection` rather than a name. The concrete types are those of the game's packages and libraries.
+A value of a concrete type, such as a `Zone` parameter, needs no `$type`. A parameter that isn't of its type, such as a
+plain name, a missing or null value, or an unknown `$type`, is refused (400).
 
 ### Events or signals?
 
