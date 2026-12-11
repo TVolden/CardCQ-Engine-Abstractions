@@ -35,6 +35,7 @@ Targets **.NET 10**. The interfaces use `static abstract` members, so they need 
 | `ICardEventObserver<TEvent>` | Applies a recorded event, for example by updating the package's state. It also runs when events are replayed. |
 | `IGameSignal` | A signal that triggers general game behavior once. Signals are not recorded or replayed. |
 | `ICardSignal` | A signal that a card reacts to: it runs the game rules' top-level `when` blocks of the signal, once per raise whichever card it names, and then the `when` blocks of its `Card`'s card (the card's `card "Name":` block in the script), for that one copy. A package raises it once for each copy it concerns. Declare the card as a constructor parameter named `Card`, e.g. `ActivatingCard(Card Card)`, so the card's behavior reads it as the signal's `Card` value. |
+| `SignalKeyAttribute` | Marks the one `string` parameter of a game signal that its hooks can name, e.g. `TakingAction([SignalKey] string Action, int Player)`: `when TakingAction "Draw Card":` runs only when `Action` is `"Draw Card"`, while `when TakingAction:` runs for every raise (first). Since 0.11.0. |
 | `IGameSignalObserver<TSignal>` | Reacts when a specific game signal is raised. |
 | `IClientQuery` | Marks a query the players' clients may ask. The game host builds it from the query string: a `string` parameter as it is, any other as JSON (see "Values for clients"). |
 | `IPlayerQuery` | A client query asked for the client's own player: the game host sets its `Player`. |
