@@ -34,8 +34,12 @@ Targets **.NET 10**. The interfaces use `static abstract` members, so they need 
 | `ICardEvent` | Base class for events. Events record what happened, and the engine replays them to rebuild a game state. |
 | `ICardEventObserver<TEvent>` | Applies a recorded event, for example by updating the package's state. It also runs when events are replayed. |
 | `IGameSignal` | A signal that triggers general game behavior once. Signals are not recorded or replayed. |
-| `ICardSignal` | A signal that a card reacts to: it runs the `when` blocks of its `Card`'s card (the card's `card "Name":` block in the script), for that one copy. A package raises it once for each copy it concerns. Declare the card as a constructor parameter named `Card`, e.g. `CardActivated(Card Card)`, so the card's behavior reads it as the signal's `Card` value. |
+| `ICardSignal` | A signal that a card reacts to: it runs the game rules' top-level `when` blocks of the signal, once per raise whichever card it names, and then the `when` blocks of its `Card`'s card (the card's `card "Name":` block in the script), for that one copy. A package raises it once for each copy it concerns. Declare the card as a constructor parameter named `Card`, e.g. `ActivatingCard(Card Card)`, so the card's behavior reads it as the signal's `Card` value. |
+| `SignalKeyAttribute` | Marks the one `string` parameter of a game signal that its hooks can name, e.g. `TakingAction([SignalKey] string Action, int Player)`: `when TakingAction "Draw Card":` runs only when `Action` is `"Draw Card"`, while `when TakingAction:` runs for every raise (first). Since 0.11.0. |
 | `IGameSignalObserver<TSignal>` | Reacts when a specific game signal is raised. |
+| `IClientQuery` | Marks a query the players' clients may ask. The game host builds it from the query string: a `string` parameter as it is, any other as JSON (see "Values for clients"). |
+| `IPlayerQuery` | A client query asked for the client's own player: the game host sets its `Player`. |
+| `IClientSignal` | Marks a game signal the game host passes on to the players' clients, as JSON. |
 | `ICardEventDispatcher` | Records events and raises game and card signals inside the engine. You can mock it in unit tests. |
 | `ICardCQDispatcher` | Dispatches commands and queries, so a handler can use other commands. |
 | `ICardQueryDispatcher` | Dispatches queries only. |
@@ -52,6 +56,15 @@ The designer-facing text comes from static members:
 - `Concept` on commands, queries, signals and value types says **what** the concept is.
 - `Description` on handlers says **how** it is handled.
 
+### Values for clients
+
+The game host writes client signals and query answers as JSON (camelCase), and reads a client query's parameters from it.
+A value of an abstract value type, such as `CardCollection`, carries the concept name of its concrete type as `$type`,
+which may come anywhere in the object: `{"$type":"Deck","name":"Pile"}`. A client sends back the value it received, so a
+query can take a `CardCollection` rather than a name. The concrete types are those of the game's packages and libraries.
+A value of a concrete type, such as a `Zone` parameter, needs no `$type`. A parameter that isn't of its type, such as a
+plain name, a missing or null value, or an unknown `$type`, is refused (400).
+
 ### Events or signals?
 
 | | Events (`ICardEvent`) | Signals (`IGameSignal`, `ICardSignal`) |
@@ -59,7 +72,8 @@ The designer-facing text comes from static members:
 | Purpose | Record a change to the game state | Let the game react to something as it happens |
 | Recorded and replayed | Yes | No |
 | Sent with | `DispatchAsync` | `RaiseSignal` |
-| Observed by | `ICardEventObserver<TEvent>` | `IGameSignalObserver<TSignal>` for game signals, card behavior for card signals |
+| Observed by | `ICardEventObserver<TEvent>` | `IGameSignalObserver<TSignal>` and the game rules for game signals; the game rules, then card behavior, for card signals |
+| Named in | The past tense: it happened and can't change (`DieRolledEvent`, `CardMoved`) | The present continuous: it is happening and can still be interrupted (`RollingDie`, `MovingCards`) |
 
 ### Game state
 
@@ -81,7 +95,7 @@ This example is a small package that adds dice to the engine:
 - `RollDie` rolls an existing die.
 - `GetDieValue` returns the value a die is currently showing.
 
-Creating a die raises `DieCreatedSignal` and records `DieCreatedEvent`. Every roll, including the first one, raises `DieRolledSignal` and records `DieRolledEvent`. Event observers apply the events to the dice repository, so the state is rebuilt when the events are replayed.
+Creating a die raises `CreatingDie` and records `DieCreatedEvent`. Every roll, including the first one, raises `RollingDie` and records `DieRolledEvent`. Event observers apply the events to the dice repository, so the state is rebuilt when the events are replayed.
 
 ### Shared state
 
@@ -108,9 +122,9 @@ public record CreateDie(Guid DieId, int Sides) : ICardCommand
     public static string Concept => "Create a new die with a given number of sides.";
 }
 
-public record DieCreatedSignal(Guid DieId, int Sides) : IGameSignal
+public record CreatingDie(Guid DieId, int Sides) : IGameSignal
 {
-    public static string Concept => "A die has been created.";
+    public static string Concept => "A die is being created.";
 }
 
 public class DieCreatedEvent(Guid dieId, int sides) : ICardEvent
@@ -125,7 +139,7 @@ public class CreateDieHandler(ICardCQDispatcher dispatcher) : ICardCommandHandle
 
     public async Task HandleAsync(CreateDie command, ICardEventDispatcher eventDispatcher, CancellationToken ct)
     {
-        await eventDispatcher.RaiseSignal(new DieCreatedSignal(command.DieId, command.Sides), ct);
+        await eventDispatcher.RaiseSignal(new CreatingDie(command.DieId, command.Sides), ct);
         await eventDispatcher.DispatchAsync(new DieCreatedEvent(command.DieId, command.Sides), ct);
         await dispatcher.DispatchAsync(new RollDie(command.DieId), ct);
     }
@@ -149,9 +163,9 @@ public record RollDie(Guid DieId) : ICardCommand
     public static string Concept => "Roll an existing die to get a new value.";
 }
 
-public record DieRolledSignal(Guid DieId, int Sides, int Result) : IGameSignal
+public record RollingDie(Guid DieId, int Sides, int Result) : IGameSignal
 {
-    public static string Concept => "A die was rolled, this is the result.";
+    public static string Concept => "A die is being rolled, with this result.";
 }
 
 public class DieRolledEvent(Guid dieId, int result) : ICardEvent
@@ -169,7 +183,7 @@ public class RollDieHandler(DiceRepository repository) : ICardCommandHandler<Rol
         var die = repository.GetDie(command.DieId);
         var result = Random.Shared.Next(1, die.Sides + 1);
 
-        await eventDispatcher.RaiseSignal(new DieRolledSignal(command.DieId, die.Sides, result), ct);
+        await eventDispatcher.RaiseSignal(new RollingDie(command.DieId, die.Sides, result), ct);
         await eventDispatcher.DispatchAsync(new DieRolledEvent(command.DieId, result), ct);
     }
 }
@@ -207,9 +221,9 @@ public class GetDieValueHandler(DiceRepository repository) : ICardQueryHandler<G
 A signal observer reacts every time a die is rolled, for example to give a bonus on a six.
 
 ```csharp
-public class SixRolledObserver : IGameSignalObserver<DieRolledSignal>
+public class SixRolledObserver : IGameSignalObserver<RollingDie>
 {
-    public Task SignalRaised(DieRolledSignal signal, CancellationToken ct)
+    public Task SignalRaised(RollingDie signal, CancellationToken ct)
     {
         if (signal.Result == 6)
         {
@@ -270,7 +284,7 @@ repository.StoreDie(dieId, new Die(Sides: 6, Value: 1));
 await new RollDieHandler(repository).HandleAsync(new RollDie(dieId), eventDispatcher.Object, CancellationToken.None);
 
 eventDispatcher.Verify(d => d.RaiseSignal(
-    It.Is<DieRolledSignal>(s => s.DieId == dieId && s.Result >= 1 && s.Result <= 6),
+    It.Is<RollingDie>(s => s.DieId == dieId && s.Result >= 1 && s.Result <= 6),
     It.IsAny<CancellationToken>()));
 eventDispatcher.Verify(d => d.DispatchAsync(
     It.Is<DieRolledEvent>(e => e.DieId == dieId && e.Result >= 1 && e.Result <= 6),
