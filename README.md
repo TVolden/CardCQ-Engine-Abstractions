@@ -39,6 +39,7 @@ Targets **.NET 10**. The interfaces use `static abstract` members, so they need 
 | `IGameSignalObserver<TSignal>` | Reacts when a specific game signal is raised. |
 | `IClientQuery` | Marks a query the players' clients may ask. The game host builds it from the query string: a `string` parameter as it is, any other as JSON (see "Values for clients"). |
 | `IPlayerQuery` | A client query asked for the client's own player: the game host sets its `Player`. |
+| `IPlayerCommand` | Marks a command a player's client may send, such as a gesture on the table. The game host builds it from a JSON object in the request body, one property per parameter (see "Values for clients"), and sets its `Player` to the client's own player. A spectator can't send it. Since 0.12.0. |
 | `IClientSignal` | Marks a game signal the game host passes on to the players' clients, as JSON. |
 | `ICardEventDispatcher` | Records events and raises game and card signals inside the engine. You can mock it in unit tests. |
 | `ICardCQDispatcher` | Dispatches commands and queries, so a handler can use other commands. |
@@ -58,7 +59,8 @@ The designer-facing text comes from static members:
 
 ### Values for clients
 
-The game host writes client signals and query answers as JSON (camelCase), and reads a client query's parameters from it.
+The game host writes client signals and query answers as JSON (camelCase), and reads the parameters of a client query
+and of a player command from it.
 A value of an abstract value type, such as `CardCollection`, carries the concept name of its concrete type as `$type`,
 which may come anywhere in the object: `{"$type":"Deck","name":"Pile"}`. A client sends back the value it received, so a
 query can take a `CardCollection` rather than a name. The concrete types are those of the game's packages and libraries.

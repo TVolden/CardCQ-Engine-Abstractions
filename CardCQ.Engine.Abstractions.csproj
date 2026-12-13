@@ -10,7 +10,8 @@
     <PackageId>CardCQ.Engine.Abstractions</PackageId>
     <!-- 0.10.0: Card and CardCollection (from CardCQ.GameState.Contracts); ICardSignal.Card replaces CardName -->
     <!-- 0.11.0: SignalKeyAttribute, the parameter of a game signal its hooks can name (when TakingAction "Draw Card":) -->
-    <Version>0.11.0</Version>
+    <!-- 0.12.0: IPlayerCommand, a command a player's client may send (a gesture on the table) -->
+    <Version>0.12.0</Version>
 	<RootNamespace>CardCQ.Engine.Abstractions</RootNamespace>
 	<Title>CardCQ Engine Abstractions</Title>
 	<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
