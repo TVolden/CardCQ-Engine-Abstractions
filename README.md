@@ -48,6 +48,8 @@ Targets **.NET 10**. The interfaces use `static abstract` members, so they need 
 | `Card` | A copy of a card in the game: the card's name in the project and the copy's own id (`Instance`). It is how every package refers to a card instance. |
 | `CardCollection` | A collection of the game by its name, the base of the kinds of collection (a deck, a hand or a zone). |
 | `ICardCQService` | Registers instances of command handlers, query handlers, event observers and signal observers with the engine, and adds or removes decorators. Its `Dispatcher` lets handlers dispatch other commands and queries. |
+| `MayBeNoneAttribute` | Marks a query that may answer none with a reference type (see "Values that may be none"). Since 0.13.0. |
+| `Optional<T>` | A value that may be none, for a parameter of a generic concept (see "Values that may be none"). Since 0.13.0. |
 | `CommandHandlerDecorator<TCommand>` | Base class for wrapping a command handler with extra behavior. Override `BeforeHandleAsync`, `AfterHandleAsync` or `HandleAsync`. |
 | `QueryHandlerDecorator<TQuery, TResult>` | Base class for wrapping a query handler. `AfterHandleAsync` can change the result. |
 | `ICardCQPackageSetup` | The entry point of a package. The engine calls it to register the package's handlers and observers. |
@@ -56,6 +58,41 @@ The designer-facing text comes from static members:
 
 - `Concept` on commands, queries, signals and value types says **what** the concept is.
 - `Description` on handlers says **how** it is handled.
+
+### Values that may be none
+
+A script can pass a value that may be none only to a parameter that accepts none; anywhere else the game refuses to start.
+
+- A query may answer none when its result is a nullable value type (`ICardQuery<int?>`, `ICardQuery<Card?>`). The `?` of a
+  reference type can't be seen on the query, so mark it: `[MayBeNone] record GetTarget() : ICardQuery<CardCollection?>`.
+- A signal's value may be none when its property is nullable, e.g. `record Logging(int? Player)`.
+- A parameter accepts none when it is nullable, a value type or a reference type (`int? Owner`, `string? Label`).
+
+### Generic and lazy queries
+
+A query can be generic in what it answers, so it works for every type. Register it with `RegisterGenericQueryHandler`; a
+script names it without a type, which is then that of the parameter it is used for. Take a value that may be none as an
+`Optional<T>`, and a value to evaluate only when needed as an `ICardQuery<T>`: a script passes any value there, and the
+handler dispatches it when it wants the answer.
+
+```csharp
+public record OrDefault<T>(Optional<T> Value, ICardQuery<T> Fallback) : ICardQuery<T>
+{
+    public static string Concept => "The value, or the fallback when there is none.";
+}
+
+public class OrDefaultHandler<T>(ICardQueryDispatcher queries) : ICardQueryHandler<OrDefault<T>, T>
+{
+    public static string Description => "Asks for the fallback only when it is needed.";
+
+    public Task<T> HandleAsync(OrDefault<T> query, CancellationToken ct) =>
+        query.Value.HasValue ? Task.FromResult(query.Value.Value!) : queries.DispatchAsync(query.Fallback, ct);
+}
+
+// In the package's Setup
+service.RegisterGenericQueryHandler(typeof(OrDefault<>), query =>
+    Activator.CreateInstance(typeof(OrDefaultHandler<>).MakeGenericType(query.GetGenericArguments()), service.Dispatcher)!);
+```
 
 ### Values for clients
 

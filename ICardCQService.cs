@@ -27,6 +27,16 @@ namespace CardCQ.Engine.Abstractions
         void RegisterQueryHandler<TQuery, TQueryResult>(ICardQueryHandler<TQuery, TQueryResult> handler) where TQuery : ICardQuery<TQueryResult>;
 
         /// <summary>
+        /// Registers the handler of a query generic in what it answers, e.g. <c>record OrDefault&lt;T&gt;(...) : ICardQuery&lt;T&gt;</c>. A
+        /// script names it without its type: that is the type of the parameter it is used for. Replaces an existing one. Such a
+        /// query can't be decorated. Since 0.13.0.
+        /// </summary>
+        /// <param name="genericQuery">The open query type with one type parameter, e.g. <c>typeof(OrDefault&lt;&gt;)</c></param>
+        /// <param name="createHandler">Creates the handler of a closed query type (<c>OrDefault&lt;int&gt;</c>), given that type, each time one is dispatched</param>
+        /// <exception cref="ArgumentException"><paramref name="genericQuery"/> isn't an open generic query.</exception>
+        void RegisterGenericQueryHandler(Type genericQuery, Func<Type, object> createHandler);
+
+        /// <summary>
         /// Registers an event observer to update the game state when events are dispatched. 
         /// Observers can be registered for multiple event types, and multiple observers can be registered for the same event type.
         /// </summary>
